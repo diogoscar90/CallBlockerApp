@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">CallBlockerApp</string>
+
+    <string name="channel_screened_calls">Chamadas filtradas</string>
+    <string name="channel_screened_calls_description">Aviso de chamadas silenciadas ou recusadas por nao estarem na agenda.</string>
+
+    <string name="notification_silenced">Chamada silenciada</string>
+    <string name="notification_rejected">Chamada recusada</string>
 </resources>

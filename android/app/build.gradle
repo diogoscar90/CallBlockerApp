@@ -105,11 +105,25 @@ android {
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }
+
+    testOptions {
+        unitTests {
+            // PhoneNumberKeysTest roda na JVM e nao toca em nenhuma API do
+            // Android; o resto do app nao tem teste unitario por enquanto.
+            returnDefaultValues = true
+        }
+    }
 }
 
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+
+    // Agendamento da reindexacao da agenda: periodica, no boot e quando o
+    // provider de contatos muda.
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    testImplementation("junit:junit:4.13.2")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

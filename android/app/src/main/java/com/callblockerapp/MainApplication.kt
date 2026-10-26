@@ -1,6 +1,8 @@
 package com.callblockerapp
 
 import android.app.Application
+import com.callblockerapp.bridge.CallBlockerPackage
+import com.callblockerapp.notify.Notifier
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -16,8 +18,7 @@ class MainApplication : Application(), ReactApplication {
       object : DefaultReactNativeHost(this) {
         override fun getPackages(): List<ReactPackage> =
             PackageList(this).packages.apply {
-              // Packages that cannot be autolinked yet can be added manually here, for example:
-              // add(MyReactNativePackage())
+              add(CallBlockerPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"
@@ -33,6 +34,18 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+
+    // Este processo tambem e onde o CallScreeningService roda quando o sistema
+    // acorda o app para uma chamada, com o React Native nunca chegando a ser
+    // usado. `loadReactNative` custa pouco (inicializa o SoLoader; nao carrega o
+    // bundle, que so e lido quando a Activity sobe), entao nao vale separar
+    // processos -- fazer isso daria a cada processo uma copia propria dos
+    // SharedPreferences, que nao sao seguros entre processos, e o indice de
+    // contatos ficaria defasado.
     loadReactNative(this)
+
+    // O canal precisa existir antes da primeira chamada filtrada, que pode
+    // acontecer sem o usuario ter aberto o app desde a instalacao.
+    Notifier.ensureChannel(this)
   }
 }
