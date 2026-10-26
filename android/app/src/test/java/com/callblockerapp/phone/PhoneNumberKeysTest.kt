@@ -89,6 +89,93 @@ class PhoneNumberKeysTest {
         assertEquals(setOf("5511956250535"), keys("(11) 95625-0535"))
     }
 
+    /** Fixo de 8 digitos: (11) 3856-4605. Mesma lista de grafias do celular. */
+    private val sameLandline = listOf(
+        "(11) 3856-4605",
+        "1138564605",
+        "11 3856 4605",
+        "+55 (11) 3856-4605",
+        "+551138564605",
+        "551138564605",
+        "01138564605",
+        "0151138564605",
+        "00551138564605",
+        "+55 11 3.8564.605",
+    )
+
+    @Test
+    fun `todas as grafias de um fixo convergem`() {
+        for (form in sameLandline) {
+            assertMatches(sameLandline.first(), form)
+        }
+        assertEquals(
+            setOf("+551138564605"),
+            sameLandline.map { PhoneNumberKeys.parse(it, areaCode).e164 }.toSet(),
+        )
+    }
+
+    @Test
+    fun `fixo sem DDD assume o DDD do aparelho`() {
+        assertMatches("3856-4605", "(11) 3856-4605")
+        assertMatches("38564605", "+551138564605")
+    }
+
+    /** Celular ainda na grafia de 8 digitos: (11) 8856-4605 e o equivalente no PR. */
+    private val sameOldMobile = listOf(
+        "(11) 8856-4605",
+        "1188564605",
+        "+551188564605",
+        "551188564605",
+        "01188564605",
+        "0151188564605",
+        "00551188564605",
+        "88564605",
+    )
+
+    @Test
+    fun `todas as grafias de um celular de oito digitos convergem`() {
+        for (form in sameOldMobile) {
+            assertMatches(sameOldMobile.first(), form)
+        }
+    }
+
+    @Test
+    fun `celular de oito digitos casa com a mesma linha ja com o nono`() {
+        // O caso que importa: a agenda guarda a grafia antiga e a operadora
+        // entrega a nova, ou vice-versa.
+        assertMatches("(11) 8856-4605", "(11) 98856-4605")
+        assertMatches("88564605", "+5511988564605")
+        assertMatches("+5511988564605", "01188564605")
+    }
+
+    @Test
+    fun `celular de oito digitos no PR tambem casa com a grafia de nove`() {
+        for (area in listOf("41", "42", "43", "44", "45", "46")) {
+            assertTrue(
+                "DDD $area",
+                PhoneNumberKeys.keysFor("($area) 8856-4605", areaCode)
+                    .intersect(PhoneNumberKeys.keysFor("+55${area}988564605", areaCode))
+                    .isNotEmpty(),
+            )
+        }
+    }
+
+    @Test
+    fun `celular de oito digitos gera as duas grafias`() {
+        assertEquals(
+            setOf("551188564605", "5511988564605"),
+            keys("(11) 8856-4605"),
+        )
+    }
+
+    @Test
+    fun `fixo e celular com o mesmo sufixo nao se confundem`() {
+        // 3856-4605 (fixo) e 8856-4605 (celular) sao linhas distintas, e o
+        // fixo nao pode ganhar a variante com 9 que pertenceria ao celular.
+        assertDoesNotMatch("(11) 3856-4605", "(11) 8856-4605")
+        assertDoesNotMatch("(11) 3856-4605", "(11) 93856-4605")
+    }
+
     @Test
     fun `fixo nao gera variante de nono digito`() {
         assertEquals(setOf("551134567890"), keys("(11) 3456-7890"))

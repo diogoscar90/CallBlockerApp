@@ -86,6 +86,19 @@ formatação. No Brasil é uma só: o nono dígito. Uma agenda antiga guarda
 `8765-4321`, a operadora entrega `98765-4321` — mesma linha, e nenhuma das duas
 é "mais canônica" que a outra, então as duas entram no índice.
 
+As chaves por tipo de número:
+
+| Entrada | O que é | Chaves |
+|---|---|---|
+| `(11) 3856-4605` | fixo, 8 dígitos | `551138564605` |
+| `(43) 8856-4605` | celular na grafia antiga | `554388564605`, `5543988564605` |
+| `(11) 98765-4321` | celular migrado | `5511987654321`, `551187654321` |
+| `(11) 95625-0535` | celular de bloco pós-migração | `5511956250535` |
+
+Fixo não ganha variante com `9` — e isso não é detalhe de implementação: fixos
+usam a faixa 2-5 e celulares antigos a faixa 6-9, então prefixar `9` a um fixo
+produziria o número de outra pessoa. Ver [DECISIONS.md](DECISIONS.md) §4.3.1.
+
 O detalhe completo está em [DECISIONS.md](DECISIONS.md) §4.
 
 ### Testar sem esperar ligarem

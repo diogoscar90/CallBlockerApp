@@ -153,16 +153,37 @@ No Brasil há **uma** ambiguidade real: o nono dígito. Uma agenda antiga guarda
 `8765-4321`; a operadora entrega `98765-4321`. São a mesma linha, e não há como
 saber qual forma é a canônica.
 
-Então `(11) 98765-4321` gera duas chaves:
+As chaves que cada tipo de número gera:
 
-```
-5511987654321
-551187654321
-```
-
-E `(11) 95625-0535` gera **uma**, porque `5625-0535` nunca existiu.
+| Entrada | O que é | Chaves |
+|---|---|---|
+| `(11) 3856-4605` | fixo, 8 dígitos | `551138564605` |
+| `(11) 8856-4605` | celular na grafia antiga | `551188564605`, `5511988564605` |
+| `(11) 98765-4321` | celular migrado | `5511987654321`, `551187654321` |
+| `(11) 95625-0535` | celular de bloco pós-migração | `5511956250535` |
 
 O índice fica com ~1,2 chave por número, não ~10.
+
+### 4.3.1. Por que a variante do nono dígito é restrita à faixa 6-9
+
+A variante de 8 dígitos só é gerada quando o número tem a forma `9[6-9]\d{7}`.
+Parece uma restrição arbitrária, e não é — **relaxá-la criaria colisão com a
+faixa dos fixos.**
+
+Celulares antigos de 8 dígitos começavam com 6, 7, 8 ou 9. Fixos começam com 2
+a 5. Se o app removesse o `9` inicial de qualquer celular, `(11) 95625-0535`
+geraria a chave `551156250535` — e `(11) 5625-0535` é um **fixo válido**, de
+outra pessoa. Esse fixo passaria a ser reconhecido como contato e tocaria
+normalmente.
+
+Pela mesma lógica, o caminho inverso (`[6-9]\d{7}` → prefixar `9`) também exclui
+a faixa 2-5: um fixo não ganha variante, porque não existe celular migrado
+correspondente a ele.
+
+A assimetria dos erros (§5) foi considerada aqui: a restrição custa um falso
+negativo hipotético — se existisse um bloco migrado fora da faixa 6-9, que não
+existe — contra um falso reconhecimento concreto e frequente, já que a faixa
+`9[2-5]xx-xxxx` é inteira de celulares ativos.
 
 ### 4.4. Conjuntos dos dois lados, não uma chave só
 
