@@ -9,6 +9,7 @@ import android.provider.ContactsContract
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.util.Log
+import com.callblockerapp.contacts.ContactsIndexer
 import com.callblockerapp.data.AppSettings
 import com.callblockerapp.data.CallLogStore
 import com.callblockerapp.data.ContactIndex
@@ -41,7 +42,10 @@ class CallBlockerScreeningService : CallScreeningService() {
             return
         }
 
-        val settings = ScreeningPolicy.Snapshot.of(AppSettings(this))
+        val settings = ScreeningPolicy.Snapshot.of(
+            AppSettings(this),
+            contactsAvailable = ContactsIndexer.isAvailable(this),
+        )
         val rawNumber = extractNumber(callDetails)
 
         val parsed = if (isPresentationRestricted(callDetails)) {

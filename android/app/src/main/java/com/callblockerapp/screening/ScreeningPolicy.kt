@@ -47,11 +47,21 @@ object ScreeningPolicy {
 
             PhoneNumberKeys.Kind.SHORT ->
                 if (settings.allowShortNumbers) Decision.Allow("numero curto de servico")
-                else apply(settings, "numero curto fora da agenda")
+                else applyToUnknown(settings, "numero curto fora da agenda")
 
-            PhoneNumberKeys.Kind.NORMAL -> apply(settings, "numero fora da agenda")
+            PhoneNumberKeys.Kind.NORMAL -> applyToUnknown(settings, "numero fora da agenda")
         }
     }
+
+    /**
+     * "Nao achei na agenda" so significa "desconhecido" se a agenda pode ser
+     * consultada. Sem permissao, ou antes da primeira varredura, todo numero
+     * daria negativo -- e silenciar tudo, familia inclusive, e o pior erro
+     * possivel. Chamador oculto nao passa por aqui: ele nunca depende da agenda.
+     */
+    private fun applyToUnknown(settings: Snapshot, reason: String): Decision =
+        if (settings.contactsAvailable) apply(settings, reason)
+        else Decision.Allow("agenda indisponivel; sem como saber se e conhecido")
 
     private fun apply(settings: Snapshot, reason: String): Decision = when (settings.action) {
         AppSettings.Action.SILENCE -> Decision.Silence(reason)
@@ -74,9 +84,14 @@ object ScreeningPolicy {
         val usePhoneLookupFallback: Boolean,
         val notifyOnAction: Boolean,
         val areaCode: String,
+        /**
+         * Se a agenda pode ser consultada: ha READ_CONTACTS e o indice ja foi
+         * montado ao menos uma vez. Falso faz a politica deixar tocar.
+         */
+        val contactsAvailable: Boolean,
     ) {
         companion object {
-            fun of(settings: AppSettings) = Snapshot(
+            fun of(settings: AppSettings, contactsAvailable: Boolean) = Snapshot(
                 enabled = settings.enabled,
                 action = settings.action,
                 rejectDelaySeconds = settings.rejectDelaySeconds,
@@ -85,6 +100,7 @@ object ScreeningPolicy {
                 usePhoneLookupFallback = settings.usePhoneLookupFallback,
                 notifyOnAction = settings.notifyOnAction,
                 areaCode = settings.effectiveAreaCode,
+                contactsAvailable = contactsAvailable,
             )
         }
     }

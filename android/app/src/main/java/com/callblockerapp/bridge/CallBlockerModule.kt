@@ -117,7 +117,7 @@ class CallBlockerModule(reactContext: ReactApplicationContext) :
             settings.areaCodeOverride = patch.getString("areaCodeOverride").orEmpty()
             // O DDD muda como os numeros sem DDD sao completados, dos dois lados
             // da comparacao. O indice inteiro precisa ser refeito.
-            IndexScheduler.requestImmediateRefresh(reactApplicationContext)
+            IndexScheduler.requestRefreshAfterChange(reactApplicationContext)
         }
         if (patch.hasKey("blockAnonymous")) settings.blockAnonymous = patch.getBoolean("blockAnonymous")
         if (patch.hasKey("allowShortNumbers")) {
@@ -207,7 +207,10 @@ class CallBlockerModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun inspectNumber(rawNumber: String, promise: Promise) = onWorker(promise) {
         val context = reactApplicationContext
-        val snapshot = ScreeningPolicy.Snapshot.of(AppSettings(context))
+        val snapshot = ScreeningPolicy.Snapshot.of(
+            AppSettings(context),
+            contactsAvailable = ContactsIndexer.isAvailable(context),
+        )
         val parsed = PhoneNumberKeys.parse(rawNumber, snapshot.areaCode)
         val keys = PhoneNumberKeys.keysFor(parsed)
         val known = ContactIndex(context).containsAny(keys)

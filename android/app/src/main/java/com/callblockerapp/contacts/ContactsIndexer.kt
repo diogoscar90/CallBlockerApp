@@ -42,10 +42,25 @@ object ContactsIndexer {
             PackageManager.PERMISSION_GRANTED
 
     /**
+     * A agenda pode ser usada para decidir: ha permissao e o indice ja foi
+     * montado ao menos uma vez. Sem isso, "nao esta no indice" nao quer dizer
+     * "desconhecido" -- ver [com.callblockerapp.screening.ScreeningPolicy].
+     */
+    fun isAvailable(context: Context): Boolean =
+        hasPermission(context) && ContactIndex(context).lastIndexedAt > 0
+
+    /**
      * Varre a agenda e substitui o indice.
+     *
+     * Serializado: varios gatilhos (periodico, mudanca na agenda, sob demanda,
+     * botao da tela) podem disparar ao mesmo tempo, e o DDD e lido no inicio de
+     * cada varredura. Sem a trava, uma varredura que comecou antes de o usuario
+     * trocar o DDD poderia terminar depois da que ja usa o novo e gravar por
+     * cima um indice montado com o DDD antigo.
      *
      * @param now epoch em milissegundos a registrar como horario da varredura.
      */
+    @Synchronized
     fun rebuild(context: Context, now: Long = System.currentTimeMillis()): Result {
         if (!hasPermission(context)) {
             Log.w(TAG, "READ_CONTACTS ausente; indice mantido como estava")

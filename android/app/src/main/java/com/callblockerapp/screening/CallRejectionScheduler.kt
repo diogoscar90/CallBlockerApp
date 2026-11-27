@@ -3,10 +3,10 @@ package com.callblockerapp.screening
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import android.util.Log
@@ -41,6 +41,9 @@ object CallRejectionScheduler {
     /** Folga do wake lock sobre o atraso pedido, para cobrir o proprio encerramento. */
     private const val WAKE_LOCK_SLACK_MS = 5_000L
 
+    /** Intervalo entre as conferencias do estado da chamada durante a espera. */
+    private const val POLL_INTERVAL_MS = 500L
+
     private val handler = Handler(Looper.getMainLooper())
 
     /**
@@ -54,20 +57,55 @@ object CallRejectionScheduler {
     fun scheduleEndCall(context: Context, delaySeconds: Int, onRejected: () -> Unit) {
         val appContext = context.applicationContext
         val delayMs = delaySeconds.coerceAtLeast(0) * 1_000L
+        val deadline = SystemClock.uptimeMillis() + delayMs
 
         val wakeLock = appContext.getSystemService(PowerManager::class.java)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
             ?.apply { acquire(delayMs + WAKE_LOCK_SLACK_MS) }
 
-        handler.postDelayed({
-            try {
-                if (endCall(appContext)) onRejected()
-            } finally {
-                // `acquire(timeout)` ja garante a liberacao, mas soltar aqui evita
-                // segurar a CPU pela folga inteira quando terminamos antes.
-                if (wakeLock?.isHeld == true) runCatching { wakeLock.release() }
+        // `acquire(timeout)` ja garante a liberacao, mas soltar assim que
+        // terminamos evita segurar a CPU pela folga inteira.
+        fun releaseWakeLock() {
+            if (wakeLock?.isHeld == true) runCatching { wakeLock.release() }
+        }
+
+        // Acompanha a chamada durante a espera em vez de so conferir no fim.
+        // Conferir so no fim nao distingue "a mesma chamada ainda tocando" de
+        // "ela acabou e outra -- de um contato, talvez -- comecou a tocar"; ai
+        // o endCall derrubaria a ligacao errada.
+        //
+        // O estado so conta depois de visto RINGING pela primeira vez: o
+        // screening acontece antes do toque comecar, entao logo no inicio o
+        // estado ainda pode estar IDLE sem que nada tenha terminado.
+        //
+        // Polling, e nao TelephonyCallback, porque o callback fica preso a uma
+        // subscricao -- com dois chips, a chamada pode estar no outro.
+        var seenRinging = false
+        val watch = object : Runnable {
+            override fun run() {
+                val ringing = callState(appContext) == TelephonyManager.CALL_STATE_RINGING
+                if (ringing) {
+                    seenRinging = true
+                } else if (seenRinging) {
+                    Log.i(TAG, "chamada deixou de tocar durante a espera; recusa cancelada")
+                    releaseWakeLock()
+                    return
+                }
+
+                val remaining = deadline - SystemClock.uptimeMillis()
+                if (remaining > 0) {
+                    handler.postDelayed(this, minOf(remaining, POLL_INTERVAL_MS))
+                    return
+                }
+
+                try {
+                    if (endCall(appContext)) onRejected()
+                } finally {
+                    releaseWakeLock()
+                }
             }
-        }, delayMs)
+        }
+        handler.post(watch)
     }
 
     /**
@@ -114,12 +152,12 @@ object CallRejectionScheduler {
             ?: return TelephonyManager.CALL_STATE_IDLE
 
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                telephony.callStateForSubscription
-            } else {
-                @Suppress("DEPRECATION")
-                telephony.callState
-            }
+            // `callState` e o estado do aparelho inteiro; o substituto sugerido,
+            // `callStateForSubscription`, olha so o chip padrao. Com dois chips
+            // uma chamada no outro apareceria como IDLE e nunca seria recusada.
+            // Depreciado, mas e exatamente a pergunta que precisamos fazer.
+            @Suppress("DEPRECATION")
+            telephony.callState
         } catch (error: SecurityException) {
             // Sem READ_PHONE_STATE nao da para confirmar o estado. Nao encerrar e
             // o lado seguro: pior um telemarketing tocando em silencio do que uma

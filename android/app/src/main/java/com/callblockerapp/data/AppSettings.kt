@@ -55,10 +55,17 @@ class AppSettings(context: Context) {
      * entrega a decisao para [inferredAreaCode].
      */
     var areaCodeOverride: String
-        get() = prefs.getString(KEY_AREA_OVERRIDE, "").orEmpty()
-        set(value) = prefs.edit()
-            .putString(KEY_AREA_OVERRIDE, value.filter(Char::isDigit).take(2))
-            .apply()
+        // Filtrado tambem na leitura: versoes anteriores gravavam qualquer coisa
+        // (um "1" solto, p.ex.), e um DDD invalido quebra toda comparacao de
+        // numero sem DDD em silencio.
+        get() = prefs.getString(KEY_AREA_OVERRIDE, "").orEmpty().takeIf { isValidAreaCode(it) }.orEmpty()
+        set(value) {
+            val digits = value.filter(Char::isDigit)
+            require(digits.isEmpty() || isValidAreaCode(digits)) {
+                "DDD invalido: \"$value\". Use dois digitos de 1 a 9, ou deixe vazio para automatico."
+            }
+            prefs.edit().putString(KEY_AREA_OVERRIDE, digits).apply()
+        }
 
     /**
      * DDD deduzido da agenda: o mais frequente entre os contatos que tem DDD
@@ -112,6 +119,11 @@ class AppSettings(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_NOTIFY, value).apply()
 
     companion object {
+        /** Mesmo criterio de [com.callblockerapp.phone.PhoneNumberKeys]: nenhum DDD tem zero. */
+        private val AREA_CODE = Regex("^[1-9][1-9]$")
+
+        fun isValidAreaCode(value: String) = AREA_CODE.matches(value)
+
         const val DEFAULT_REJECT_DELAY_SECONDS = 2
         const val MAX_REJECT_DELAY_SECONDS = 60
 

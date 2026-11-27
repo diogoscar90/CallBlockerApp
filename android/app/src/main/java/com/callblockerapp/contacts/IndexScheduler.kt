@@ -92,4 +92,22 @@ object IndexScheduler {
             OneTimeWorkRequestBuilder<ContactsIndexWorker>().build(),
         )
     }
+
+    /**
+     * Varredura obrigatoria depois de uma mudanca que invalida o indice atual
+     * (o DDD, por exemplo).
+     *
+     * KEEP nao serve aqui: se ja houver uma varredura rodando, ela leu a
+     * configuracao antiga, e descartar o pedido novo deixaria o indice errado
+     * ate o proximo gatilho. APPEND_OR_REPLACE enfileira esta para depois da
+     * que esta rodando -- e a trava em [ContactsIndexer.rebuild] garante que as
+     * de outros gatilhos tambem nao gravem por cima dela.
+     */
+    fun requestRefreshAfterChange(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            WORK_IMMEDIATE,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequestBuilder<ContactsIndexWorker>().build(),
+        )
+    }
 }

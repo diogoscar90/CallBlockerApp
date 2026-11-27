@@ -49,8 +49,8 @@ export function SetupSection() {
       ) : null}
       {!hasContactsPermission ? (
         <Hint>
-          Sem acesso à agenda todo número é desconhecido. O bloqueio continua
-          desligado até você conceder.
+          Sem acesso à agenda não há como saber quem é conhecido, então todas
+          as chamadas tocam normalmente até você conceder.
         </Hint>
       ) : null}
       {needsReject && !canEndCalls ? (
